@@ -1,0 +1,18 @@
+spring:
+  ai:
+    model:
+      chat: none
+      embedding: none
+copilot:
+  ingest:
+    api-key: test-key
+  alerts:
+    spike-threshold: 5
+    spike-window: 5m
+    cooldown: 30m
+    dashboard-url: http://copilot.test
+  services:
+    - name: demo-shop
+      packages: [com.example.opspilot.demo]
+      source-path: ../demo-shop/src/main/java
+      index-on-startup: false

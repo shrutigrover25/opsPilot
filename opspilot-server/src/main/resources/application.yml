@@ -1,0 +1,88 @@
+spring:
+  application:
+    name: opspilot
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/opspilot}
+    username: ${DB_USER:copilot}
+    password: ${DB_PASSWORD:copilot}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  ai:
+    model:
+      # ollama (free, local), openai, or none (grouping and alerts only)
+      chat: ${AI_PROVIDER:ollama}
+      embedding: ${AI_PROVIDER:ollama}
+    ollama:
+      base-url: ${OLLAMA_URL:http://localhost:11434}
+      chat:
+        options:
+          model: ${OLLAMA_CHAT_MODEL:qwen2.5-coder:7b}
+          temperature: 0.1
+      embedding:
+        options:
+          model: ${OLLAMA_EMBEDDING_MODEL:nomic-embed-text}
+      init:
+        pull-model-strategy: when_missing
+    openai:
+      api-key: ${OPENAI_API_KEY:not-set}
+      chat:
+        options:
+          model: ${OPENAI_CHAT_MODEL:gpt-4.1-mini}
+          temperature: 0.1
+      embedding:
+        options:
+          model: text-embedding-3-small
+          # matches the vector(768) column, same size as nomic-embed-text
+          dimensions: 768
+    # The chat client and the pgvector store are built in AiComponents, so the app also starts without AI.
+    chat:
+      client:
+        enabled: false
+    vectorstore:
+      type: none
+
+server:
+  port: ${PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+copilot:
+  ingest:
+    api-key: ${OPS_PILOT_API_KEY:change-me}
+    recent-log-lines: 30
+  grouping:
+    fingerprint-frames: 5
+  analysis:
+    enabled: true
+    snippet-radius: 12
+    frames-with-source: 3
+    related-chunks: 4
+  alerts:
+    spike-threshold: 20
+    spike-window: 5m
+    cooldown: 30m
+    dashboard-url: ${DASHBOARD_URL:http://localhost:8080}
+    slack-webhook-url: ${SLACK_WEBHOOK_URL:}
+    telegram-bot-token: ${TELEGRAM_BOT_TOKEN:}
+    telegram-chat-id: ${TELEGRAM_CHAT_ID:}
+  services:
+    - name: demo-shop
+      packages: [com.example.opspilot.demo]
+      source-path: ${DEMO_SHOP_SOURCE:../demo-shop/src/main/java}
+
+opspilot:
+  github:
+    token: ${GITHUB_TOKEN:}
+    repository: ${GITHUB_REPOSITORY:}

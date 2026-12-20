@@ -1,0 +1,71 @@
+# Full demo: Postgres + pgvector, opsPilot, and a buggy shop that sends it errors.
+#   With a local model:  docker compose --profile ollama up --build
+#   With OpenAI:         AI_PROVIDER=openai OPENAI_API_KEY=sk-... docker compose up --build
+# Then open http://localhost:8080
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: opspilot
+      POSTGRES_USER: copilot
+      POSTGRES_PASSWORD: copilot
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U copilot -d opspilot"]
+      interval: 5s
+      retries: 20
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [ollama]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+
+  opspilot:
+    build:
+      context: .
+      args:
+        MODULE: opspilot-server
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/opspilot
+      AI_PROVIDER: ${AI_PROVIDER:-ollama}
+      OLLAMA_URL: http://ollama:11434
+      # the first start downloads the models (~5 GB), give it time
+      SPRING_AI_OLLAMA_INIT_TIMEOUT: 30m
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-not-set}
+      OPS_PILOT_API_KEY: ${OPS_PILOT_API_KEY:-change-me}
+      DEMO_SHOP_SOURCE: /sources/demo-shop
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+    volumes:
+      - ./demo-shop/src/main/java:/sources/demo-shop:ro
+
+  demo-shop:
+    build:
+      context: .
+      args:
+        MODULE: demo-shop
+    depends_on:
+      - opspilot
+    ports:
+      - "8081:8081"
+    environment:
+      OPS_PILOT_URL: http://opspilot:8080/api/v1/logs
+      OPS_PILOT_API_KEY: ${OPS_PILOT_API_KEY:-change-me}
+      DEMO_TRAFFIC: "true"
+
+volumes:
+  pgdata:
+  ollama:
